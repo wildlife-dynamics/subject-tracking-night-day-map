@@ -17,24 +17,24 @@ designer-run:
     night_color:
       var: '#292965'
 
-sample-er:
-  name: Sample EarthRanger
+wildlife-dynamics:
+  name: Wildlife Dynamics
   description: >-
-    Live run against the local Sample EarthRanger (Africa scenario): the Kruger Collars group
-    (elephant, buffalo, leopard) for June 2025.
+    Live run against the Wildlife Dynamics EarthRanger (wildlifedynamics.pamdas.org): the Martial
+    Eagles for September 2026.
   mock_io: false
   local_only: true
   params:
     time_range:
-      since: '2025-06-01T00:00:00'
-      until: '2025-06-30T23:59:59'
+      since: '2026-09-01T00:00:00'
+      until: '2026-09-30T23:59:59'
     er_connection:
       data_source:
-        name: Sample EarthRanger
+        name: Wildlife Dynamics
     subjectgroup_observations:
-      subject_group_name: Kruger Collars
+      subject_group_name: Martial Eagles
     workflow_details:
-      name: Day and night tracks, Kruger
+      name: Day and night tracks, Martial Eagles
     day_color:
       var: '#e7a553'
     night_color:
