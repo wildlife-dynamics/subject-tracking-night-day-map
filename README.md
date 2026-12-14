@@ -23,11 +23,12 @@ Full documentation: [docs/index.html](docs/index.html) (User Guide, Technical Gu
 | **Sort Values** | Orders night segments before day ones, so day segments are drawn on top. |
 | **Apply Color Map** | Colours day segments amber (`#e7a553`) and night segments navy (`#292965`). |
 | **Split Groups** | One table of segments per group from Set Groupers. |
+| **Persist Tracks for Map** | Saves each group's segments as GeoArrow parquet for the map to load. |
+| **Combine Tracks and Data URL** | Pairs each group's segments with their saved file. |
 | **Create Path Layer** | Draws each group's segments in their day/night colour, with a Day/Night legend and a tooltip. |
 | **Compute Fitted View State** | Zooms each map to its tracks. |
 | **Pair up geo_layers, view_state by group** | Pairs each group's path layer with its view. |
 | **Draw Map** | Draws each map over the base maps. |
-| **Persist Day Night Map** | Saves each map as an HTML file. |
 | **Create Map Widget Single View** | Wraps each map as a **Day Night Tracks** widget. |
 | **Merge Widget Views** | Combines the per-group maps into one Day Night Tracks widget, so the dashboard filter switches between them. |
 | **Gather Dashboard** | Collects the map widget into the dashboard. |
@@ -38,7 +39,7 @@ Full documentation: [docs/index.html](docs/index.html) (User Guide, Technical Gu
 |---|---|
 | `relocations.geoparquet` | The cleaned location fixes, each with an `is_night` flag. |
 | `trajectories.geoparquet` | The track segments built from those fixes. |
-| One HTML map per group | The day/night track map, as shown on the dashboard. |
+| One GeoArrow parquet per group | The coloured segments the dashboard map loads. |
 | Dashboard | A **Day Night Tracks** map widget; with groupers set, the dashboard filter switches between groups. |
 
 ## Requirements
