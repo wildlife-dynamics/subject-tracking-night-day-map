@@ -280,6 +280,20 @@ workflow:
     df: ${{ workflow.color_map.return }}
     groupers: ${{ workflow.groupers.return }}
 
+- name: Gate Tracks for Map
+  id: tracks_for_map
+  task: maybe_skip_df
+  skipif:
+    conditions:
+    - any_is_empty_df
+    - any_dependency_skipped
+    - all_geometry_are_none
+  partial:
+    skip: false
+  mapvalues:
+    argnames: df
+    argvalues: ${{ workflow.groups.return }}
+
 - name: Persist Tracks for Map
   id: persist_tracks_parquet
   task: persist_geoarrow_for_pydeck
@@ -294,18 +308,17 @@ workflow:
   mapvalues:
     argnames:
     - gdf
-    argvalues: ${{ workflow.groups.return }}
+    argvalues: ${{ workflow.tracks_for_map.return }}
 
 - name: Combine Tracks and Data URL
   id: combine_tracks_gdf_and_url
-  task: groupbykey
+  task: groupbykey_passthrough_skip
   skipif:
     conditions:
-    - any_keyed_iterables_are_skips
-    unpack_depth: 1
+    - never
   partial:
     iterables:
-    - ${{ workflow.groups.return }}
+    - ${{ workflow.tracks_for_map.return }}
     - ${{ workflow.persist_tracks_parquet.return }}
 
 - name: Create Path Layer
@@ -357,7 +370,10 @@ workflow:
 
 - name: Pair up geo_layers, view_state by group
   id: map_step_by_group
-  task: groupbykey
+  task: groupbykey_passthrough_skip
+  skipif:
+    conditions:
+    - never
   partial:
     iterables:
     - ${{ workflow.path_layer.return }}
