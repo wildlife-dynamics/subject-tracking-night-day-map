@@ -41,11 +41,11 @@ metadata:
 
 requirements:
 - name: ecoscope-platform
-  version: ">=2.43.0,<3.0.0"
+  version: ">=2.49.0,<3.0.0"
   channel: https://repo.prefix.dev/ecoscope-workflows/
 
 - name: ecoscope-workflows-ext-custom
-  version: ==0.1.4
+  version: ==0.3.8
   channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
 - name: pydeck
@@ -182,12 +182,15 @@ workflow:
     df: ${{ workflow.is_night.return }}
     filename: relocations
     filetype: geoparquet
+    columns: null
+    sanitize: false
 
 - name: Trajectory Segment Filter
   id: to_trajectory
   task: relocations_to_trajectory
   partial:
     relocations: ${{ workflow.is_night.return }}
+    trajectory_segment_filter_overrides: []
 
 - name: Persist Trajectories
   id: persist_trajectories
@@ -197,6 +200,8 @@ workflow:
     df: ${{ workflow.to_trajectory.return }}
     filename: trajectories
     filetype: geoparquet
+    columns: null
+    sanitize: false
 
 - name: Map Columns
   id: columns
@@ -226,6 +231,7 @@ workflow:
     df: ${{ workflow.columns.return }}
     columns:
     - day_night
+    skip_missing: false
 
 - name: Label Day Night
   id: day_night_labels
@@ -238,6 +244,7 @@ workflow:
       'True': Night
     missing_values: preserve
     replacement: null
+    output_column_name: null
 
 # Rows draw in order, so the label sorted last ends up on top: "Day" > "Night" when sorted
 # descending, so day tracks are always drawn over night tracks. Not on the form.
@@ -272,6 +279,8 @@ workflow:
       Day: ${{ workflow.day_color.return }}
       Night: ${{ workflow.night_color.return }}
     output_column_name: day_night_colors
+    no_data_color: null
+    no_data_value: null
 
 - name: Split Groups
   id: groups

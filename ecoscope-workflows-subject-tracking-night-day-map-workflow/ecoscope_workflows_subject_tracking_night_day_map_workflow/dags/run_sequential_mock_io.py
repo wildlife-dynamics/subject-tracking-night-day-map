@@ -28,11 +28,12 @@ get_subjectgroup_observations = create_func_magicmock(  # 🧪
     func_name="get_subjectgroup_observations",  # 🧪
 )  # 🧪
 from ecoscope.platform.tasks.config import set_string_var as set_string_var
-from ecoscope.platform.tasks.groupby import groupbykey as groupbykey
+from ecoscope.platform.tasks.groupby import (
+    groupbykey_passthrough_skip as groupbykey_passthrough_skip,
+)
 from ecoscope.platform.tasks.groupby import set_groupers as set_groupers
 from ecoscope.platform.tasks.groupby import split_groups as split_groups
 from ecoscope.platform.tasks.io import persist_df as persist_df
-from ecoscope.platform.tasks.io import persist_text as persist_text
 from ecoscope.platform.tasks.preprocessing import (
     process_relocations as process_relocations,
 )
@@ -40,13 +41,20 @@ from ecoscope.platform.tasks.preprocessing import (
     relocations_to_trajectory as relocations_to_trajectory,
 )
 from ecoscope.platform.tasks.results import (
-    create_map_widget_single_view as create_map_widget_single_view,
+    create_map_v2_widget_single_view as create_map_v2_widget_single_view,
 )
-from ecoscope.platform.tasks.results import create_path_layer as create_path_layer
 from ecoscope.platform.tasks.results import draw_map as draw_map
 from ecoscope.platform.tasks.results import gather_dashboard as gather_dashboard
 from ecoscope.platform.tasks.results import merge_widget_views as merge_widget_views
+from ecoscope.platform.tasks.results import (
+    persist_geoarrow_for_pydeck as persist_geoarrow_for_pydeck,
+)
 from ecoscope.platform.tasks.results import set_base_maps as set_base_maps
+from ecoscope.platform.tasks.results._pydeck import (
+    create_geoarrow_path_layer as create_geoarrow_path_layer,
+)
+from ecoscope.platform.tasks.skip import all_geometry_are_none as all_geometry_are_none
+from ecoscope.platform.tasks.skip import maybe_skip_df as maybe_skip_df
 from ecoscope.platform.tasks.skip import never as never
 from ecoscope.platform.tasks.transformation import apply_color_map as apply_color_map
 from ecoscope.platform.tasks.transformation import (
@@ -251,6 +259,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             df=is_night,
             filename="relocations",
             filetype="geoparquet",
+            columns=None,
+            sanitize=False,
             **(params.get("persist_relocations") or {}),
         )
         .call()
@@ -269,7 +279,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(relocations=is_night, **(params.get("to_trajectory") or {}))
+        .partial(
+            relocations=is_night,
+            trajectory_segment_filter_overrides=[],
+            **(params.get("to_trajectory") or {}),
+        )
         .call()
     )
 
@@ -291,6 +305,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             df=to_trajectory,
             filename="trajectories",
             filetype="geoparquet",
+            columns=None,
+            sanitize=False,
             **(params.get("persist_trajectories") or {}),
         )
         .call()
@@ -347,7 +363,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=columns, columns=["day_night"], **(params.get("day_night_string") or {})
+            df=columns,
+            columns=["day_night"],
+            skip_missing=False,
+            **(params.get("day_night_string") or {}),
         )
         .call()
     )
@@ -371,6 +390,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             value_map={"False": "Day", "True": "Night"},
             missing_values="preserve",
             replacement=None,
+            output_column_name=None,
             **(params.get("day_night_labels") or {}),
         )
         .call()
@@ -451,6 +471,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             input_column_name="day_night",
             colormap={"Day": day_color, "Night": night_color},
             output_column_name="day_night_colors",
+            no_data_color=None,
+            no_data_value=None,
             **(params.get("color_map") or {}),
         )
         .call()
@@ -473,8 +495,67 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    tracks_for_map = (
+        task(maybe_skip_df)
+        .validate()
+        .set_task_instance_id("tracks_for_map")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+                all_geometry_are_none,
+            ],
+            unpack_depth=1,
+        )
+        .partial(skip=False, **(params.get("tracks_for_map") or {}))
+        .mapvalues(argnames=["df"], argvalues=groups)
+    )
+
+    persist_tracks_parquet = (
+        task(persist_geoarrow_for_pydeck)
+        .validate()
+        .set_task_instance_id("persist_tracks_parquet")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+                all_geometry_are_none,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filename=None,
+            **(params.get("persist_tracks_parquet") or {}),
+        )
+        .mapvalues(argnames=["gdf"], argvalues=tracks_for_map)
+    )
+
+    combine_tracks_gdf_and_url = (
+        task(groupbykey_passthrough_skip)
+        .validate()
+        .set_task_instance_id("combine_tracks_gdf_and_url")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            iterables=[tracks_for_map, persist_tracks_parquet],
+            **(params.get("combine_tracks_gdf_and_url") or {}),
+        )
+        .call()
+    )
+
     path_layer = (
-        task(create_path_layer)
+        task(create_geoarrow_path_layer)
         .validate()
         .set_task_instance_id("path_layer")
         .handle_errors()
@@ -483,6 +564,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             conditions=[
                 any_is_empty_df,
                 any_dependency_skipped,
+                all_geometry_are_none,
             ],
             unpack_depth=1,
         )
@@ -497,7 +579,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "auto_highlight": False,
                 "opacity": 0.65,
                 "pickable": True,
-                "get_path": "geometry.coordinates",
                 "get_color": "day_night_colors",
                 "get_width": 1.25,
                 "width_scale": 1,
@@ -509,10 +590,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "billboard": True,
             },
             tooltip_columns=["day_night", "subject_name", "subject_sex"],
-            data_url=None,
             **(params.get("path_layer") or {}),
         )
-        .mapvalues(argnames=["geodataframe"], argvalues=groups)
+        .mapvalues(
+            argnames=["geodataframe", "data_url"], argvalues=combine_tracks_gdf_and_url
+        )
     )
 
     fitted_view_state = (
@@ -533,15 +615,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     map_step_by_group = (
-        task(groupbykey)
+        task(groupbykey_passthrough_skip)
         .validate()
         .set_task_instance_id("map_step_by_group")
         .handle_errors()
         .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+                never,
             ],
             unpack_depth=1,
         )
@@ -568,7 +649,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .partial(
             tile_layers=base_maps,
             static=False,
-            output_type="html",
+            output_type="json",
             title="",
             legend_style={"placement": "bottom-right", "format_title": False},
             max_zoom=20,
@@ -577,28 +658,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .mapvalues(argnames=["geo_layers", "view_state"], argvalues=map_step_by_group)
     )
 
-    day_night_map = (
-        task(persist_text)
-        .validate()
-        .set_task_instance_id("day_night_map")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
-            **(params.get("day_night_map") or {}),
-        )
-        .mapvalues(argnames=["text"], argvalues=map_step)
-    )
-
     map_widget_single_view = (
-        task(create_map_widget_single_view)
+        task(create_map_v2_widget_single_view)
         .validate()
         .set_task_instance_id("map_widget_single_view")
         .handle_errors()
@@ -612,7 +673,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .partial(
             title="Day Night Tracks", **(params.get("map_widget_single_view") or {})
         )
-        .map(argnames=["view", "data"], argvalues=day_night_map)
+        .map(argnames=["view", "data"], argvalues=map_step)
     )
 
     widget_views = (
