@@ -5,8 +5,8 @@
 
 ```yaml
 # fingerprint:
-artifacts_sha256_basic: 7e54b8a2a504fc6b1335246e5fa732fa357e6c44f32e14e5db8a020a894a717d
-artifacts_sha256_strict: 2d6ec898bd361d190265ab5166a016dae81b0456367a49d0377e7bd3bc40a7c7
+artifacts_sha256_basic: d7d7149869376005dddb59110528a0c762b9fbe7d56672128a4d89b1d23172aa
+artifacts_sha256_strict: 3dccae1e2a0fb1a33e44f82ddd1e78251fe59b9614648c16b890e462c9f374a7
 installed_requirements:
 - channel: https://repo.prefix.dev/ecoscope-workflows/
   name: ecoscope-platform
@@ -18,10 +18,11 @@ installed_requirements:
   name: pydeck
   version: {version: ==0.9.2}
 params_sha256: 4926a8b11699e09374f6e83a8adbfa2bb0e107ac137f2715bf9891320b1eb7f0
-spec_sha256: f84fae0622bedcbcd919a2e6b0bd4373f1fb406868e58740190b5e5b5a1f9212
+spec_sha256: 6186420fabb7bf7d1db7a7a1837734b3154b91ed51d75c75b86a22ae00c9ca1d
 
 ```
 
 # ecoscope-workflows-subject-tracking-night-day-map-workflow
 
 ![](graph.png)
+
