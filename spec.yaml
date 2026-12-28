@@ -38,6 +38,8 @@ metadata:
   readme: README.md
   keywords: [movement, day-night, nocturnal, tracks, trajectories, sun-position, earthranger]
   thumbnail: resources/thumbnail.png
+  preview_images:
+    - resources/preview-overview.png
 
 requirements:
 - name: ecoscope-platform
